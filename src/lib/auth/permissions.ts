@@ -136,10 +136,16 @@ const STAFF_PERMISSIONS: ReadonlySet<Permission> = new Set([
  * this is carried forward, not a new grant. Booking-wise, a manager also
  * gets to edit an existing draft's dates/pricing and apply a discount —
  * the legacy backend's `manager` permission set included both
- * `BOOKING_MANAGE`/`BOOKING_DISCOUNT`, staff had neither. */
+ * `BOOKING_MANAGE`/`BOOKING_DISCOUNT`, staff had neither.
+ *
+ * Employee data stays with the owner (client request, 2026-12-03): a
+ * manager no longer gets the staff roster, other people's attendance,
+ * leave approval, reports (which include staff performance and shop-wide
+ * revenue) or the notification console (which logs staff welcome
+ * messages). Like staff, a manager sees their own attendance, leave and
+ * payslips, and their own performance on the dashboard. */
 const MANAGER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   Permission.OUTLET_VIEW,
-  Permission.STAFF_VIEW,
   Permission.PRODUCT_VIEW,
   Permission.PRODUCT_MANAGE,
   Permission.CUSTOMER_VIEW,
@@ -159,13 +165,8 @@ const MANAGER_PERMISSIONS: ReadonlySet<Permission> = new Set([
   Permission.TRANSFER_VIEW,
   Permission.TRANSFER_CREATE,
   Permission.ATTENDANCE_SELF,
-  Permission.ATTENDANCE_VIEW,
   Permission.LEAVE_VIEW,
-  Permission.LEAVE_MANAGE,
   Permission.SALARY_VIEW,
-  Permission.NOTIFICATION_VIEW,
-  Permission.NOTIFICATION_MANAGE,
-  Permission.REPORT_VIEW,
 ]);
 
 export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
@@ -198,7 +199,8 @@ export const ASSIGNABLE_ROLES: Record<UserRole, ReadonlySet<UserRole>> = {
     "customer",
   ]),
   admin: new Set(["manager", "staff"]),
-  manager: new Set(["staff"]),
+  // Adding staff is owner-only, like the rest of the staff roster.
+  manager: new Set(),
   staff: new Set(),
   customer: new Set(),
 };

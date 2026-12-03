@@ -7,7 +7,7 @@ import {
   ShirtIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DashboardMyPerformance } from "@/components/tenant/dashboard-my-performance";
 import { DashboardAnalyticsSection } from "@/components/tenant/dashboard-analytics-section";
 import { DashboardOperationsTiles } from "@/components/tenant/dashboard-operations-tiles";
 import { DashboardOperationsTilesSkeleton } from "@/components/tenant/dashboard-operations-tiles-skeleton";
@@ -135,27 +135,11 @@ export default async function TenantDashboardPage() {
           </Suspense>
         </>
       ) : (
-        <Card className="max-w-lg">
-          <CardHeader>
-            <CardTitle className="text-base">Your account</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Name</span>
-              <span className="font-medium">
-                {user.firstName} {user.lastName}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Email</span>
-              <span className="font-medium">{user.email}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Role</span>
-              <span className="font-medium capitalize">{user.role}</span>
-            </div>
-          </CardContent>
-        </Card>
+        // Staff and managers see only their own numbers — never the shop's
+        // money or another employee's figures (owner-only, on Reports).
+        <Suspense fallback={<DashboardStatsTilesSkeleton />}>
+          <DashboardMyPerformance actor={user as TenantSessionUser} />
+        </Suspense>
       )}
     </main>
   );
