@@ -52,6 +52,16 @@ export type AttendanceListQuery = z.infer<typeof attendanceListQuerySchema>;
  * caller's own local time via a plain `new Date(...)`, same as the value
  * the input itself represents.
  */
+/** Empty means "leave unchanged"; anything else must parse, or
+ * `new Date(...)` yields Invalid Date and the DB write throws a 500. */
+const dateTimeString = z
+  .string()
+  .trim()
+  .optional()
+  .refine((value) => !value || !Number.isNaN(new Date(value).getTime()), {
+    message: "Enter a valid date and time",
+  });
+
 export const correctAttendanceSchema = z
   .object({
     reason: z
@@ -59,8 +69,8 @@ export const correctAttendanceSchema = z
       .trim()
       .min(1, "A reason is required for a correction")
       .max(500, "Reason must be at most 500 characters"),
-    checkInTime: z.string().trim().optional(),
-    checkOutTime: z.string().trim().optional(),
+    checkInTime: dateTimeString,
+    checkOutTime: dateTimeString,
     status: z.enum(["present", "corrected", "absent"]).optional(),
   })
   .superRefine((data, ctx) => {

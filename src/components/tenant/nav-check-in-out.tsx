@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { LogInIcon, LogOutIcon } from "lucide-react";
+import { AlertCircleIcon, LogInIcon, LogOutIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -37,6 +38,7 @@ export function NavCheckInOut({
     today,
     isSubmitting,
     error,
+    clearError,
     checkIn,
     checkOut,
     hasCheckedIn,
@@ -45,14 +47,24 @@ export function NavCheckInOut({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
 
+  // Each dialog closes only once its action worked; on failure it stays
+  // open showing why, rather than vanishing with nothing on screen.
   async function handleConfirmedCheckOut() {
-    await checkOut();
-    setConfirmOpen(false);
+    if (await checkOut()) setConfirmOpen(false);
   }
 
   async function handleCheckIn(photo: Blob) {
-    await checkIn(photo);
-    setCameraOpen(false);
+    if (await checkIn(photo)) setCameraOpen(false);
+  }
+
+  function openCamera() {
+    clearError();
+    setCameraOpen(true);
+  }
+
+  function openConfirm() {
+    clearError();
+    setConfirmOpen(true);
   }
 
   return (
@@ -73,7 +85,7 @@ export function NavCheckInOut({
       {!hasCheckedIn ? (
         <Button
           size="sm"
-          onClick={() => setCameraOpen(true)}
+          onClick={openCamera}
           disabled={isSubmitting}
         >
           {isSubmitting ? <Spinner /> : <LogInIcon />}
@@ -87,7 +99,7 @@ export function NavCheckInOut({
           <Button
             size="sm"
             variant="accent"
-            onClick={() => setConfirmOpen(true)}
+            onClick={openConfirm}
             disabled={isSubmitting}
           >
             {isSubmitting ? <Spinner /> : <LogOutIcon />}
@@ -118,6 +130,17 @@ export function NavCheckInOut({
               done for the day.
             </DialogDescription>
           </DialogHeader>
+          {error ? (
+            <Alert
+              variant="destructive"
+              className="border-destructive/25 bg-destructive/5"
+            >
+              <AlertCircleIcon />
+              <AlertDescription className="text-destructive font-medium">
+                {error}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <DialogFooter>
             <Button
               type="button"

@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   NoSuchKey,
   PutObjectCommand,
@@ -153,5 +154,23 @@ export async function getStorageObject(
     }
 
     throw error;
+  }
+}
+
+/**
+ * Best-effort removal of an object this request just stored, for when the
+ * write it was meant to accompany failed afterwards (e.g. a double-tapped
+ * check-in losing the race). Never throws: a leftover object is only
+ * wasted space, and the caller is already reporting a more useful error.
+ * Takes the `/api/files/<key>` URL `uploadToStorage` returned.
+ */
+export async function deleteFromStorage(url: string): Promise<void> {
+  const key = url.replace(/^\/api\/files\//, "");
+  try {
+    await client.send(
+      new DeleteObjectCommand({ Bucket: env.STORAGE_BUCKET, Key: key }),
+    );
+  } catch (error) {
+    console.error("Could not delete orphaned upload:", key, error);
   }
 }

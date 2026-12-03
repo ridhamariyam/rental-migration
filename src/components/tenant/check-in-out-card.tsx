@@ -47,6 +47,7 @@ export function CheckInOutCard({
     today,
     isSubmitting,
     error,
+    clearError,
     checkIn,
     checkOut,
     hasCheckedIn,
@@ -55,14 +56,24 @@ export function CheckInOutCard({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
 
+  // Each dialog closes only once its action worked; on failure it stays
+  // open showing why, rather than vanishing with nothing on screen.
   async function handleConfirmedCheckOut() {
-    await checkOut();
-    setConfirmOpen(false);
+    if (await checkOut()) setConfirmOpen(false);
   }
 
   async function handleCheckIn(photo: Blob) {
-    await checkIn(photo);
-    setCameraOpen(false);
+    if (await checkIn(photo)) setCameraOpen(false);
+  }
+
+  function openCamera() {
+    clearError();
+    setCameraOpen(true);
+  }
+
+  function openConfirm() {
+    clearError();
+    setConfirmOpen(true);
   }
 
   return (
@@ -114,14 +125,14 @@ export function CheckInOutCard({
         </div>
 
         {!hasCheckedIn ? (
-          <Button onClick={() => setCameraOpen(true)} disabled={isSubmitting}>
+          <Button onClick={openCamera} disabled={isSubmitting}>
             {isSubmitting ? <Spinner /> : <LogInIcon />}
             Check in
           </Button>
         ) : !hasCheckedOut ? (
           <Button
             variant="accent"
-            onClick={() => setConfirmOpen(true)}
+            onClick={openConfirm}
             disabled={isSubmitting}
           >
             {isSubmitting ? <Spinner /> : <LogOutIcon />}
@@ -152,6 +163,17 @@ export function CheckInOutCard({
               done for the day.
             </DialogDescription>
           </DialogHeader>
+          {error ? (
+            <Alert
+              variant="destructive"
+              className="border-destructive/25 bg-destructive/5"
+            >
+              <AlertCircleIcon />
+              <AlertDescription className="text-destructive font-medium">
+                {error}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           <DialogFooter>
             <Button
               type="button"

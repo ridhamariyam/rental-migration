@@ -1,6 +1,7 @@
 import { requireTenantUser } from "@/server/auth/guard";
 import { Permission } from "@/lib/auth/permissions";
 import { apiError, apiSuccess } from "@/lib/errors/api-response";
+import { AppError } from "@/lib/errors/app-error";
 import { checkInOutSchema } from "@/lib/validation/attendance";
 import { readImageUpload } from "@/lib/uploads/read-image-upload";
 import { checkIn } from "@/server/attendance/service";
@@ -19,6 +20,15 @@ export async function POST(request: Request) {
   try {
     const user = await requireTenantUser(Permission.ATTENDANCE_SELF);
 
+    // A tab opened before check-in needed a photo still posts JSON;
+    // `formData()` throws a TypeError on that, which surfaced as a 500.
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!contentType.includes("multipart/form-data")) {
+      throw new AppError(
+        "Check-in now needs a photo. Please refresh the page and try again.",
+        400,
+      );
+    }
     const formData = await request.formData();
     const body = checkInOutSchema.parse({
       latitude: formData.get("latitude"),

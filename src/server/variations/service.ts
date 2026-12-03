@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, ilike, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { ZERO_MONEY } from "@/lib/money";
 import { AppError } from "@/lib/errors/app-error";
 import { generateBarcode, generateSku } from "@/lib/barcode";
@@ -39,15 +40,6 @@ type VariationTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  * `requireUniqueVariant` is called from both a plain (non-transactional)
  * update and from inside `createVariation`'s transaction. */
 type VariationDbOrTx = typeof db | VariationTx;
-
-function isUniqueViolation(error: unknown): error is { code: string } {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
 
 /**
  * All of a product's physical items, most-recent first — deliberately

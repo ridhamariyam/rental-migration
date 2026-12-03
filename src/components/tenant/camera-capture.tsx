@@ -127,6 +127,11 @@ export function CameraCapture({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  // Bumped on every camera request and on unmount. A `getUserMedia` call
+  // that resolves after the dialog closed (or after a newer request) sees
+  // a stale number and stops its stream at once — otherwise that stream
+  // was never stopped and the camera light stayed on.
+  const generationRef = useRef(0);
   const [status, setStatus] = useState<"starting" | "ready" | "error">(
     "starting",
   );
@@ -145,8 +150,14 @@ export function CameraCapture({
   // inside the mount effect below — a synchronous set there re-renders
   // mid-commit and the compiler rejects it.
   const openCamera = useCallback(async () => {
+    const generation = ++generationRef.current;
     try {
       const stream = await requestStream();
+      if (generation !== generationRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = stream;
 
       if (videoRef.current) {
@@ -159,6 +170,7 @@ export function CameraCapture({
       setStatus("ready");
       setError(null);
     } catch (startError) {
+      if (generation !== generationRef.current) return;
       stopStream();
       setStatus("error");
       setError(describeCameraError(startError));
@@ -174,7 +186,10 @@ export function CameraCapture({
     // cascading render actually occurs.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void openCamera();
-    return stopStream;
+    return () => {
+      generationRef.current += 1;
+      stopStream();
+    };
   }, [openCamera, stopStream]);
 
   // Revoke the object URL a retake replaces, so a few retakes don't leak

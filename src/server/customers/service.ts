@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { uniqueViolation } from "@/lib/db/errors";
 import { AppError } from "@/lib/errors/app-error";
 import { Permission, hasPermission } from "@/lib/auth/permissions";
 import type { TenantSessionUser } from "@/server/auth/guard";
@@ -26,17 +27,6 @@ export type CustomerListResult = {
   pageSize: number;
   totalPages: number;
 };
-
-function isUniqueViolation(
-  error: unknown,
-): error is { code: string; constraint?: string } {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
 
 const CUSTOMER_SELECT = {
   id: customers.id,
@@ -240,9 +230,10 @@ export async function createCustomer(
 
     return customer;
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    const violation = uniqueViolation(error);
+    if (violation) {
       throw conflictError(
-        error.constraint?.includes("email") ? "email" : "phone",
+        violation.constraint?.includes("email") ? "email" : "phone",
       );
     }
     throw error;
@@ -351,9 +342,10 @@ export async function updateCustomer(
 
     return customer;
   } catch (error) {
-    if (isUniqueViolation(error)) {
+    const violation = uniqueViolation(error);
+    if (violation) {
       throw conflictError(
-        error.constraint?.includes("email") ? "email" : "phone",
+        violation.constraint?.includes("email") ? "email" : "phone",
       );
     }
     throw error;

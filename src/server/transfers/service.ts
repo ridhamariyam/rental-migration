@@ -276,6 +276,13 @@ async function committedUnits(tx: Tx, variationId: string, today: string): Promi
 }
 
 async function nextTransferNumber(tx: Tx, shopId: string): Promise<string> {
+  // Two transfers of *different* items don't share a row lock, so without
+  // this both could read the same count, pick the same number, and the
+  // loser would hit `uq_stock_transfers_shop_number` as a 500. Held until
+  // the transaction ends; per shop, so other shops never wait.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`stock_transfer_number:${shopId}`}))`,
+  );
   const [{ total }] = await tx
     .select({ total: count() })
     .from(stockTransfers)

@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, gte, ilike, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { uniqueViolation } from "@/lib/db/errors";
 import { destroySessionsForShop } from "@/lib/auth/session";
 import { hashPassword } from "@/lib/auth/password";
 import { generateTemporaryPassword } from "@/lib/auth/temporary-password";
@@ -144,19 +145,6 @@ export async function getTenantById(
   return tenant ?? null;
 }
 
-/** True when a driver error is a Postgres unique-constraint violation
- * (`23505`), optionally naming which constraint tripped it. */
-function isUniqueViolation(
-  error: unknown,
-): error is { code: string; constraint_name?: string } {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
-
 /**
  * Creates a tenant (shop) *and* provisions its first admin user in the same
  * DB transaction (Phase 5) — a shop row with no admin user should never be
@@ -250,8 +238,9 @@ export async function createTenant(
 
     return { tenant, temporaryPassword };
   } catch (error) {
-    if (isUniqueViolation(error)) {
-      const field = error.constraint_name?.includes("phone")
+    const violation = uniqueViolation(error);
+    if (violation) {
+      const field = violation.constraint?.includes("phone")
         ? "phone"
         : "email";
       throw new AppError("A tenant with these details already exists", 409, [

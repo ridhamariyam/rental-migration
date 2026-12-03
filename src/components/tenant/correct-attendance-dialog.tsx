@@ -78,9 +78,18 @@ export function CorrectAttendanceDialog({
     setFormError(null);
 
     try {
+      // `datetime-local` values carry no offset; turn them into real
+      // instants here, in the browser's zone (the one the manager typed
+      // them in), so the server's own timezone never shifts them.
+      const toIso = (value?: string) =>
+        value ? new Date(value).toISOString() : undefined;
       await apiRequest(`/api/attendance/${attendance.id}/correct`, {
         method: "POST",
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          ...values,
+          checkInTime: toIso(values.checkInTime),
+          checkOutTime: toIso(values.checkOutTime),
+        }),
       });
       setOpen(false);
       form.reset();

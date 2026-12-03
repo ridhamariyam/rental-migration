@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { AppError } from "@/lib/errors/app-error";
 import { Permission, hasPermission } from "@/lib/auth/permissions";
 import type { TenantSessionUser } from "@/server/auth/guard";
@@ -28,17 +29,6 @@ export type OutletListResult = {
   pageSize: number;
   totalPages: number;
 };
-
-/** True when a driver error is a Postgres unique-constraint violation
- * (`23505`) — same shape as `tenants/service.ts`'s check. */
-function isUniqueViolation(error: unknown): error is { code: string } {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
 
 /**
  * "Who manages this outlet" is derived from the staff side (a `manager`-

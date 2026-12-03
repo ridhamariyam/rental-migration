@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, ilike } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { isUniqueViolation } from "@/lib/db/errors";
 import { AppError } from "@/lib/errors/app-error";
 import { categories, products } from "@/lib/db/schema";
 import type {
@@ -21,15 +22,6 @@ export type CategoryListResult = {
   pageSize: number;
   totalPages: number;
 };
-
-function isUniqueViolation(error: unknown): error is { code: string } {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
 
 /**
  * Category reads, always scoped to the caller's own tenant. `productCount`

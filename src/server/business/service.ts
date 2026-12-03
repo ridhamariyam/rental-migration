@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, ne, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { uniqueViolation } from "@/lib/db/errors";
 import { shops } from "@/lib/db/schema";
 import { AppError } from "@/lib/errors/app-error";
 import { AuditAction, recordAudit } from "@/server/audit/service";
@@ -9,19 +10,6 @@ import type { TenantSessionUser } from "@/server/auth/guard";
 import type { UpdateBusinessInput } from "@/lib/validation/business";
 
 export type ShopRow = typeof shops.$inferSelect;
-
-/** True when a driver error is a Postgres unique-constraint violation
- * (`23505`) — same shape check `tenants/service.ts` uses. */
-function isUniqueViolation(
-  error: unknown,
-): error is { code: string; constraint_name?: string } {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
-}
 
 /**
  * Reads the caller's own shop row for the "Business Settings" page. Scoped
@@ -117,8 +105,9 @@ export async function updateOwnShop(
 
     return updated;
   } catch (error) {
-    if (isUniqueViolation(error)) {
-      const field = error.constraint_name?.includes("phone") ? "phone" : "email";
+    const violation = uniqueViolation(error);
+    if (violation) {
+      const field = violation.constraint?.includes("phone") ? "phone" : "email";
       throw new AppError("These details are already in use", 409, [
         {
           field,

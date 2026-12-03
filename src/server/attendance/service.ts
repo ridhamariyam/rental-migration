@@ -19,7 +19,8 @@ import {
   haversineMetres,
 } from "@/lib/geo";
 import { toDateString } from "@/lib/format";
-import { uploadToStorage } from "@/lib/storage";
+import { deleteFromStorage, uploadToStorage } from "@/lib/storage";
+import { isUniqueViolation } from "@/lib/db/errors";
 import type { ValidatedImage } from "@/lib/uploads/read-image-upload";
 import type {
   AttendanceListQuery,
@@ -245,30 +246,55 @@ export async function checkIn(
   // never leaves an orphaned object in the bucket. The folder is private
   // and the key carries the owning shop, so the capture is readable only
   // through `/api/files/...` by someone signed in to this tenant.
-  const checkInPhotoUrl = await uploadToStorage(
-    input.photo.buffer,
-    "attendance",
-    input.photo.contentType,
-    { ownerShopId: actor.shopId },
-  );
+  let checkInPhotoUrl: string;
+  try {
+    checkInPhotoUrl = await uploadToStorage(
+      input.photo.buffer,
+      "attendance",
+      input.photo.contentType,
+      { ownerShopId: actor.shopId },
+    );
+  } catch (error) {
+    // A storage outage used to surface as a bare "Something went wrong",
+    // leaving staff no idea whether they were checked in. Say what failed.
+    console.error("Check-in photo upload failed:", error);
+    throw new AppError(
+      "We couldn't save your check-in photo. Check your connection and try again.",
+      503,
+    );
+  }
 
-  const [attendance] = await db
-    .insert(attendances)
-    .values({
-      shopId: actor.shopId,
-      outletId: outlet.id,
-      staffId: actor.id,
-      date: toDateString(new Date()),
-      status: "present",
-      checkInTime: new Date(),
-      checkInLatitude: input.latitude,
-      checkInLongitude: input.longitude,
-      checkInDistanceMetres: distance,
-      checkInPhotoUrl,
-    })
-    .returning();
+  const now = new Date();
+  try {
+    const [attendance] = await db
+      .insert(attendances)
+      .values({
+        shopId: actor.shopId,
+        outletId: outlet.id,
+        staffId: actor.id,
+        date: toDateString(now),
+        status: "present",
+        checkInTime: now,
+        checkInLatitude: input.latitude,
+        checkInLongitude: input.longitude,
+        checkInDistanceMetres: distance,
+        checkInPhotoUrl,
+      })
+      .returning();
 
-  return attendance;
+    return attendance;
+  } catch (error) {
+    // No row points at the photo, so don't leave it in the bucket.
+    await deleteFromStorage(checkInPhotoUrl);
+    // Two check-ins at once (a double tap, or the header and the page both
+    // submitting) both pass the "already checked in?" read above; the
+    // one-row-per-day unique index decides the winner. The loser is the
+    // same situation as checking in twice, not a server failure.
+    if (isUniqueViolation(error)) {
+      throw new AppError("Already checked in today", 409);
+    }
+    throw error;
+  }
 }
 
 export async function checkOut(

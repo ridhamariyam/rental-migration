@@ -34,3 +34,11 @@ export const createTransferSchema = z.object({
 });
 
 export type CreateTransferInput = z.infer<typeof createTransferSchema>;
+
+export const transferIdParamSchema = z.object({
+  id: z.uuid("Invalid transfer id"),
+});
+
+export const transferReceiversQuerySchema = z.object({
+  outletId: z.uuid("Pick an outlet"),
+});
