@@ -78,6 +78,13 @@ const envSchema = z.object({
   // Razorpay dashboard (events: payment.captured, order.paid). Backstop
   // for a buyer who closes the tab before the browser confirms payment.
   RAZORPAY_WEBHOOK_SECRET: z.string().default(""),
+  // Rentque Copilot (separate Python service, github.com/ridhamariyam/rentque-copilot).
+  // Both empty = the assistant is off and its route answers 404. The
+  // secret signs the short-lived identity token the copilot verifies; it
+  // must match the copilot service's COPILOT_TOKEN_SECRET (32+ chars).
+  // URL is the private-network address, e.g. http://rentque-copilot.railway.internal:8000
+  COPILOT_URL: z.string().default(""),
+  COPILOT_TOKEN_SECRET: z.string().default(""),
   // The platform owner's own WhatsApp welcome to a business that just
   // bought the software (see `src/server/billing/welcome.ts`). Sent from
   // the platform's MSG91 integrated number with the same MSG91_AUTHKEY —

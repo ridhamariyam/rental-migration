@@ -5,6 +5,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { CopilotPanel } from "@/components/tenant/copilot-panel";
 import { NavCheckInOut } from "@/components/tenant/nav-check-in-out";
 import {
   DemoUpgradeBanner,
@@ -23,6 +24,7 @@ import { db } from "@/lib/db/client";
 import { shops } from "@/lib/db/schema";
 import { subscriptionState } from "@/lib/plans";
 import { getTodaysAttendance } from "@/server/attendance/service";
+import { isCopilotEnabledFor } from "@/server/copilot/access";
 import { getPlans } from "@/server/billing/plans";
 import { isRazorpayConfigured } from "@/server/billing/razorpay";
 import type { TenantSessionUser } from "@/server/auth/guard";
@@ -100,6 +102,7 @@ export default async function TenantDashboardLayout({
           <SidebarTrigger />
           <div className="ml-auto flex items-center gap-2">
             {user.shopIsDemo ? <DemoUpgradeHeaderButton /> : null}
+            {isCopilotEnabledFor(user) && !locked ? <CopilotPanel /> : null}
             {canSelfCheckIn ? <NavCheckInOut initialToday={today} /> : null}
             {/* Suspended on its own: the header frame paints immediately,
                 the bell fills in when its query lands. */}
